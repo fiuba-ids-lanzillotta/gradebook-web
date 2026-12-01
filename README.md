@@ -201,7 +201,7 @@ Notas:
 | `/admin/asistencia`         | docente* | Toma de asistencia del día (QR / código / padrón).                   |
 | `/admin/asistencia/listado` | docente* | Asistencias por clase (filtros por estado y búsqueda).               |
 | `/admin/cursadas`           | docente* | Cursada: cuatrimestre vigente + historial (alta y edición).          |
-| `/admin/equipos`            | docente* | Equipos de las evaluaciones grupales de la cursada elegida (tutores).|
+| `/admin/equipos`            | docente* | Equipos de las evaluaciones grupales de la cursada elegida: número, tutor (Profesor/Ayudante) y cotutor (Colaborador/Ayudante que no tutoree otro equipo de esa evaluación). |
 | `/admin/equipos/{id}`       | docente* | Detalle del equipo: renombrar, sumar/echar/transferir integrantes.  |
 | `/admin/categorias`         | docente* | Categorías (evaluaciones) de la cursada elegida: alta y habilitar la creación de equipos. |
 | `/admin/registros`          | docente* | Auditoría del backoffice: filtros por mail, acción, Admin/Alumno y orden por horario. |

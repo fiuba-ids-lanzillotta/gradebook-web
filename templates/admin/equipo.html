@@ -34,6 +34,11 @@
         {% if grupo.evaluacion_nombre %}
         <p class="equipo__eval"><span>{{ grupo.evaluacion_nombre }}</span></p>
         {% endif %}
+        <p class="equipo__tutores">
+            Equipo {{ grupo.numero }}
+            {% if grupo.tutor_nombre %} · Tutor: {{ grupo.tutor_nombre }}{% endif %}
+            {% if grupo.cotutor_nombre %} · Cotutor: {{ grupo.cotutor_nombre }}{% endif %}
+        </p>
 
         <ul class="equipo__miembros">
             {% for integrante in grupo.integrantes %}

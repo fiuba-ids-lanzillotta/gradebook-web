@@ -877,6 +877,65 @@ def test_equipos_lista_los_de_la_cursada_elegida(client, monkeypatch):
     assert 'cursada_id' not in html or '1' in html
 
 
+def test_equipos_muestra_numero_y_cotutor_filtrados_por_cargo(client, monkeypatch):
+    _sesion_docente(client, ['estudiantes.leer', 'estudiantes.modificar', 'cursadas.leer'])
+    filas = [{'id': 1, 'anio': 2026, 'cuatrimestre': 2, 'codigo': 'TB022', 'vigente': True}]
+    monkeypatch.setattr('web.cursada_filtro.opciones', lambda token: filas)
+    monkeypatch.setattr('web.routes.admin.panel.opciones', lambda token: filas)
+    monkeypatch.setattr('web.routes.admin.grupos.servicio.listar', lambda token, cursada_id: {
+        'ok': True,
+        'datos': {'grupos': [
+            {
+                'id': 3, 'numero': 7, 'nombre': 'Equipo1', 'integrantes': 2,
+                'tutor_id': 5, 'tutor_nombre': 'Ana Profe', 'cotutor_id': 6,
+                'cotutor_nombre': 'Juan Cola', 'evaluacion_nombre': 'TP1',
+                'evaluacion_id': 8, 'requiere_corrector': True,
+            },
+            {
+                'id': 4, 'numero': 8, 'nombre': 'Equipo2', 'integrantes': 3,
+                'tutor_id': 9, 'tutor_nombre': 'Pablo Ayud', 'cotutor_id': None,
+                'cotutor_nombre': '', 'evaluacion_nombre': 'TP1',
+                'evaluacion_id': 8, 'requiere_corrector': True,
+            },
+        ]},
+    })
+    monkeypatch.setattr('web.routes.admin.grupos.listar_docentes', lambda token: {'ok': True, 'docentes': [
+        {'id': 5, 'nombre': 'Ana', 'apellido': 'Profe', 'rol': 'Profesor', 'activo': True},
+        {'id': 6, 'nombre': 'Juan', 'apellido': 'Cola', 'rol': 'Colaborador', 'activo': True},
+        {'id': 7, 'nombre': 'Luis', 'apellido': 'Ayud', 'rol': 'Ayudante', 'activo': True},
+        {'id': 9, 'nombre': 'Pablo', 'apellido': 'Ayud', 'rol': 'Ayudante', 'activo': True},
+    ]})
+
+    respuesta = client.get('/admin/equipos')
+
+    assert respuesta.status_code == 200
+    html = respuesta.get_data(as_text=True)
+    assert '>7<' in html  # numero del equipo
+    # tutor: Profesor y Ayudante, no Colaborador
+    assert 'name="tutor_3"' in html
+    tutor_select = html.split('name="tutor_3"')[1].split('</select>')[0]
+    assert 'Ana Profe' in tutor_select and 'Luis Ayud' in tutor_select and 'Juan Cola' not in tutor_select
+    # cotutor: Colaborador o Ayudante que no tutoree otro equipo de la evaluación
+    cotutor_select = html.split('name="cotutor_3"')[1].split('</select>')[0]
+    assert 'Juan Cola' in cotutor_select and 'Luis Ayud' in cotutor_select
+    assert 'Ana Profe' not in cotutor_select and 'Pablo Ayud' not in cotutor_select
+
+
+def test_guardar_tutores_envia_tutor_y_cotutor(client, monkeypatch):
+    _sesion_docente(client, ['estudiantes.modificar'])
+    llamadas = []
+    monkeypatch.setattr('web.routes.admin.grupos.servicio.guardar_tutores', lambda token, asignaciones: (
+        llamadas.append(asignaciones) or {'ok': True, 'datos': {'sin_tutor': 0}}))
+
+    respuesta = client.post('/admin/equipos/tutores', data={'tutor_3': '5', 'cotutor_3': '6', 'tutor_4': ''})
+
+    assert respuesta.status_code == 302
+    assert llamadas == [[
+        {'grupo_id': 3, 'tutor_id': 5, 'cotutor_id': 6},
+        {'grupo_id': 4, 'tutor_id': None},
+    ]]
+
+
 # --- perfil del alumno (/perfil) ---
 
 def test_perfil_sin_sesion_redirige_a_login(client):

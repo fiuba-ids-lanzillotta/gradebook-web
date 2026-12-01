@@ -44,15 +44,18 @@
                 <table class="listado__tabla equipos__tabla">
                     <thead>
                         <tr>
+                            <th>N°</th>
                             <th>Equipo</th>
                             <th>Integrantes</th>
                             <th>Tutor</th>
+                            <th>Cotutor</th>
                             <th></th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for grupo in grupos %}
                         <tr data-nombre="{{ grupo.nombre }}" data-tutor="{{ grupo.tutor_id or '' }}" data-evaluacion="{{ grupo.evaluacion_nombre or '' }}">
+                            <td data-label="N°">{{ grupo.numero }}</td>
                             <td class="equipos__nombre" data-label="Equipo">
                                 {{ grupo.nombre }}
                                 {% if grupo.evaluacion_nombre %}<span class="equipos__eval">{{ grupo.evaluacion_nombre }}</span>{% endif %}
@@ -65,13 +68,29 @@
                                 <label class="equipos__tutor">
                                     <select name="tutor_{{ grupo.id }}" aria-label="Tutor de {{ grupo.nombre }}">
                                         <option value="">Sin asignar</option>
-                                        {% for docente in docentes %}
+                                        {% for docente in tutores %}
                                         <option value="{{ docente.id }}" {% if docente.id == grupo.tutor_id %}selected{% endif %}>{{ docente.nombre }} {{ docente.apellido }}</option>
                                         {% endfor %}
                                     </select>
                                 </label>
                                 {% else %}
                                 {{ grupo.tutor_nombre or 'Sin asignar' }}
+                                {% endif %}
+                            </td>
+                            <td data-label="Cotutor">
+                                {% if not grupo.requiere_corrector %}
+                                —
+                                {% elif puede_editar %}
+                                <label class="equipos__tutor">
+                                    <select name="cotutor_{{ grupo.id }}" aria-label="Cotutor de {{ grupo.nombre }}">
+                                        <option value="">Sin asignar</option>
+                                        {% for docente in grupo.opciones_cotutor %}
+                                        <option value="{{ docente.id }}" {% if docente.id == grupo.cotutor_id %}selected{% endif %}>{{ docente.nombre }} {{ docente.apellido }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </label>
+                                {% else %}
+                                {{ grupo.cotutor_nombre or 'Sin asignar' }}
                                 {% endif %}
                             </td>
                             <td class="listado__acciones">

@@ -34,6 +34,25 @@ def _docentes_activos() -> list[dict]:
     )
 
 
+def _tutores(docentes: list[dict]) -> list[dict]:
+    return [docente for docente in docentes if docente.get('rol') in ('Profesor', 'Ayudante')]
+
+
+def _cotutores(docentes: list[dict], grupo: dict, grupos: list[dict]) -> list[dict]:
+    """Colaboradores o Ayudantes que no tutoreen otro equipo de la misma evaluación."""
+    tutores = {otro.get('tutor_id') for otro in grupos
+               if otro.get('evaluacion_id') == grupo.get('evaluacion_id') and otro.get('tutor_id')}
+    opciones = [docente for docente in docentes
+                if docente.get('rol') in ('Colaborador', 'Ayudante') and docente.get('id') not in tutores]
+
+    cotutor_id = grupo.get('cotutor_id')
+    if cotutor_id and cotutor_id not in {docente.get('id') for docente in opciones}:
+        nombre = (grupo.get('cotutor_nombre') or '').split(' ', 1)
+        opciones.append({'id': cotutor_id, 'nombre': nombre[0], 'apellido': nombre[1] if len(nombre) > 1 else ''})
+
+    return opciones
+
+
 def _cursada_id():
     return elegida(_token()).get('id')
 
@@ -61,11 +80,17 @@ def index():
         if nombre and nombre not in evaluaciones:
             evaluaciones.append(nombre)
 
+    docentes = _docentes_activos()
+
+    for grupo in grupos:
+        grupo['opciones_cotutor'] = _cotutores(docentes, grupo, grupos)
+
     return render_template(
         'admin/equipos.html',
         grupos=grupos,
         evaluaciones=evaluaciones,
-        docentes=_docentes_activos(),
+        docentes=docentes,
+        tutores=_tutores(docentes),
         puede_editar=tiene_permiso(PERMISO_ESTUDIANTES_MODIFICAR),
         error=None if resultado.get('ok') else resultado.get('error'),
         **contexto_admin('equipos'),
@@ -80,16 +105,15 @@ def guardar_tutores():
     if bloqueo:
         return bloqueo
 
-    asignaciones = []
+    asignaciones = {}
 
     for clave, valor in request.form.items():
-        if clave.startswith('tutor_') and clave[6:].isdigit():
-            asignaciones.append({
-                'grupo_id': int(clave[6:]),
-                'tutor_id': int(valor) if str(valor).isdigit() else None,
-            })
+        for prefijo, campo in (('tutor_', 'tutor_id'), ('cotutor_', 'cotutor_id')):
+            if clave.startswith(prefijo) and clave[len(prefijo):].isdigit():
+                asignaciones.setdefault(int(clave[len(prefijo):]), {'grupo_id': int(clave[len(prefijo):])})
+                asignaciones[int(clave[len(prefijo):])][campo] = int(valor) if str(valor).isdigit() else None
 
-    resultado = servicio.guardar_tutores(_token(), asignaciones)
+    resultado = servicio.guardar_tutores(_token(), list(asignaciones.values()))
 
     if resultado.get('unauthorized'):
         return redirigir_a_login_sin_sesion()
