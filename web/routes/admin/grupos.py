@@ -207,11 +207,13 @@ def transferir(grupo_id, estudiante_id):
         return bloqueo
 
     destino = request.form.get('grupo_destino_id')
-    resultado = servicio.transferir_integrante(
-        _token(), grupo_id, estudiante_id, int(destino) if str(destino).isdigit() else 0,
-    )
+    destino_id = int(destino) if str(destino).isdigit() else 0
+    resultado = servicio.transferir_integrante(_token(), grupo_id, estudiante_id, destino_id)
 
-    return _volver(resultado, grupo_id, 'Integrante transferido.')
+    # Si el origen quedó vacío se borró: volvemos al equipo destino.
+    volver_a = destino_id if (resultado.get('datos') or {}).get('origen_eliminado') else grupo_id
+
+    return _volver(resultado, volver_a, 'Integrante transferido.')
 
 
 def _volver(resultado: dict, grupo_id: int, mensaje_ok: str):
