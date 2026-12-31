@@ -1041,6 +1041,123 @@ def test_vista_sin_cursada_elegida_no_rompe(client, monkeypatch):
     assert respuesta.status_code == 200
 
 
+def test_vista_marca_celdas_editables(client, monkeypatch):
+    """Solo se puede editar: con permiso, alumno cursando, categoría con
+    corrector, instancia abierta y (en grupal) el alumno con equipo."""
+    _sesion_docente(client, ['notas.leer', 'evaluaciones.gestionar'])
+    monkeypatch.setattr('web.routes.admin.vista.elegida', lambda token: {'id': 3})
+    monkeypatch.setattr('web.services.notas.vista', lambda token, cursada_id, q='': {
+        'ok': True,
+        'datos': {
+            'categorias': [
+                {'id': 1, 'nombre': 'Parcial', 'criterio': 'nota',
+                 'modalidad': 'individual', 'requiere_corrector': True,
+                 'instancias': [{'id': 10, 'nombre': '1er parcial', 'numero': 1, 'estado': 'abierta'}]},
+                {'id': 2, 'nombre': 'TP', 'criterio': 'nota',
+                 'modalidad': 'grupal', 'requiere_corrector': True,
+                 'instancias': [{'id': 20, 'nombre': 'Entrega', 'numero': 1, 'estado': 'cerrada'}]},
+            ],
+            'alumnos': [
+                {'id': 4, 'apellido': 'Perez', 'nombre': 'Luz', 'padron': '1', 'email': 'l@x',
+                 'estado': 'cursando',
+                 'notas': {'10': {'nota': 8, 'estado': None, 'corrector': 'G'},
+                           '20': {'nota': None, 'estado': None, 'corrector': '', 'equipo_id': 9}}},
+                {'id': 5, 'apellido': 'Sosa', 'nombre': 'Ana', 'padron': '2', 'email': 'a@x',
+                 'estado': 'abandono',
+                 'notas': {'10': {'nota': 5, 'estado': None, 'corrector': ''},
+                           '20': {'nota': None, 'estado': None, 'corrector': '', 'equipo_id': None}}},
+            ],
+        },
+    })
+
+    respuesta = client.get('/admin/vista')
+
+    assert respuesta.status_code == 200
+    html = respuesta.get_data(as_text=True)
+    # Luz (cursando): la instancia abierta es editable; la cerrada no.
+    assert 'data-instancia="10"' in html
+    assert 'data-instancia="20"' not in html
+    # Ana (abandono): ninguna celda editable.
+    assert 'data-estudiante="5"' not in html
+
+
+def test_vista_post_nota_200(client, monkeypatch):
+    capturado = {}
+    _sesion_docente(client, ['evaluaciones.gestionar'])
+
+    def _cargar(token, instancia_id, notas):
+        capturado['instancia'] = instancia_id
+        capturado['notas'] = notas
+
+        return {'ok': True, 'datos': {}}
+
+    monkeypatch.setattr('web.services.notas.cargar', _cargar)
+    monkeypatch.setattr(
+        'web.services.docentes.obtener_docente',
+        lambda token, docente_id: {'ok': True, 'datos': {'apellido': 'Test'}})
+
+    respuesta = client.post('/admin/vista/notas', json={
+        'instancia_id': 10, 'estudiante_id': 4, 'criterio': 'nota', 'valor': '7.5',
+    })
+
+    assert respuesta.status_code == 200
+    assert respuesta.get_json()['ok'] is True
+    assert respuesta.get_json()['corrector'] == 'Test'
+    assert capturado['notas'] == [{'estudiante_id': 4, 'nota': 7.5}]
+
+
+def test_vista_post_nota_sin_permiso_403(client):
+    _sesion_docente(client, ['notas.leer'])
+
+    respuesta = client.post('/admin/vista/notas', json={
+        'instancia_id': 10, 'estudiante_id': 4, 'criterio': 'nota', 'valor': '7.5',
+    })
+
+    assert respuesta.status_code == 403
+
+
+def test_vista_post_corrector_200(client, monkeypatch):
+    """Solo-corrector: pasa corrector_id (o null para desasignar) a la API."""
+    capturado = {}
+    _sesion_docente(client, ['evaluaciones.gestionar'])
+
+    def _cargar(token, instancia_id, notas):
+        capturado['notas'] = notas
+
+        return {'ok': True, 'datos': {}}
+
+    monkeypatch.setattr('web.services.notas.cargar', _cargar)
+    monkeypatch.setattr(
+        'web.services.docentes.obtener_docente',
+        lambda token, docente_id: {'ok': True, 'datos': {'apellido': 'Test'}})
+
+    respuesta = client.post('/admin/vista/notas', json={
+        'instancia_id': 10, 'estudiante_id': 4, 'corrector_id': 9,
+    })
+
+    assert respuesta.status_code == 200
+    assert capturado['notas'] == [{'estudiante_id': 4, 'corrector_id': 9}]
+
+    respuesta = client.post('/admin/vista/notas', json={
+        'instancia_id': 10, 'estudiante_id': 4, 'corrector_id': '',
+    })
+
+    assert respuesta.status_code == 200
+    assert capturado['notas'] == [{'estudiante_id': 4, 'corrector_id': None}]
+
+
+def test_vista_post_estado_invalido_400(client, monkeypatch):
+    _sesion_docente(client, ['evaluaciones.gestionar'])
+
+    respuesta = client.post('/admin/vista/notas', json={
+        'instancia_id': 10, 'estudiante_id': 4,
+        'criterio': 'aprobado_desaprobado', 'valor': 'regular',
+    })
+
+    assert respuesta.status_code == 400
+    assert respuesta.get_json()['ok'] is False
+
+
 # --- perfil del alumno abierto desde un equipo ---
 
 def test_perfil_desde_equipo_vuelve_al_equipo(client, monkeypatch):

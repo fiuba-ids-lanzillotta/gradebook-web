@@ -114,6 +114,7 @@ def redirigir_a_login_sin_sesion():
     session.pop('token', None)
     session.pop('usuario', None)
     session.pop('nombre_completo', None)
+    session.pop('apellido_corto', None)
 
     return redirect(url_login())
 

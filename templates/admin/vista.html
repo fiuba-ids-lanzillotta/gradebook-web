@@ -30,13 +30,14 @@
         <div class="vista__hoja">
             <table class="listado__tabla vista__tabla vista__nombres">
                 <thead>
-                    <tr><th>&nbsp;</th></tr>
-                    <tr><th>Apellido, Nombre</th></tr>
+                    <tr><th>&nbsp;</th><th>&nbsp;</th></tr>
+                    <tr><th>Apellido, Nombre</th><th>Padrón</th></tr>
                 </thead>
                 <tbody id="vista-nombres">
                     {% for alumno in alumnos %}
                     <tr class="vista__fila">
                         <td class="vista__nombre">{{ alumno.apellido }}, {{ alumno.nombre }}</td>
+                        <td class="vista__padron">{{ alumno.padron }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -47,7 +48,6 @@
                         <tr>
                             <th>&nbsp;</th>
                             <th>&nbsp;</th>
-                            <th>&nbsp;</th>
                             {% for categoria in categorias %}
                             {% if categoria.instancias %}
                             <th class="vista__grupo" colspan="{{ categoria.instancias|length * 2 }}">{{ categoria.nombre }}</th>
@@ -55,7 +55,6 @@
                             {% endfor %}
                         </tr>
                         <tr>
-                            <th>Padrón</th>
                             <th>Correo</th>
                             <th>Estado</th>
                             {% for categoria in categorias %}
@@ -69,14 +68,26 @@
                     <tbody id="vista-cuerpo">
                         {% for alumno in alumnos %}
                         <tr class="vista__fila" data-estado="{{ alumno.estado }}">
-                            <td class="vista__padron">{{ alumno.padron }}</td>
                             <td>{{ alumno.email }}</td>
                             <td><span class="vista__estado vista__estado--{{ alumno.estado }}">{{ alumno.estado_etiqueta }}</span></td>
                             {% for categoria in categorias %}
                             {% for instancia in categoria.instancias %}
-                            {% set celda = alumno.notas[instancia.id|string] %}
-                            <td class="vista__nota">{{ celda.valor }}</td>
-                            <td class="vista__corrector">{{ celda.corrector }}</td>
+                            {% set celda = alumno.notas[instancia.id|string] | default({}) %}
+                            <td class="vista__nota{% if celda.editable %} vista__nota--editable{% endif %}"
+                                {% if celda.editable %}
+                                data-instancia="{{ instancia.id }}"
+                                data-estudiante="{{ alumno.id }}"
+                                data-criterio="{{ categoria.criterio }}"
+                                data-valor="{% if categoria.criterio == 'nota' %}{{ celda.nota if celda.nota is not none else '' }}{% else %}{{ celda.estado or '' }}{% endif %}"
+                                title="Doble click para editar"
+                                {% endif %}>{{ celda.valor }}</td>
+                            <td class="vista__corrector{% if celda.editable_corrector %} vista__corrector--editable{% endif %}"
+                                {% if celda.editable_corrector %}
+                                data-instancia="{{ instancia.id }}"
+                                data-estudiante="{{ alumno.id }}"
+                                data-corrector="{{ celda.corrector_id if celda.corrector_id is not none else '' }}"
+                                title="Doble click para editar"
+                                {% endif %}>{{ celda.corrector }}</td>
                             {% endfor %}
                             {% endfor %}
                         </tr>
@@ -108,7 +119,7 @@
     const normalizar = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
     const textoFila = (indice) => normalizar(
-        filasNombre[indice].textContent + ' ' + [...filas[indice].cells].slice(0, 3).map((celda) => celda.textContent).join(' ')
+        filasNombre[indice].textContent + ' ' + [...filas[indice].cells].slice(0, 2).map((celda) => celda.textContent).join(' ')
     );
 
     const numeros = (total, actual) => {
@@ -203,6 +214,189 @@
         mostrar();
     } else if (vacio) {
         vacio.hidden = filas.length > 0;
+    }
+
+    // --- Edición de notas: doble click en la celda, click afuera guarda ---
+    const OPCIONES = {{ opciones | tojson }};
+    const DOCENTES = {{ docentes | tojson }};
+    const ETIQUETAS = {
+        aprobado: 'Aprobado',
+        desaprobado: 'Desaprobado',
+        entregado: 'Entregado',
+        no_entregado: 'No entregado',
+    };
+    const URL_GUARDAR = {{ url_for('web.admin.vista.guardar_nota') | tojson }};
+    let edicion = null;
+
+    const mostrarError = (mensaje) => {
+        let aviso = document.getElementById('vista-error');
+
+        if (!aviso) {
+            aviso = document.createElement('p');
+            aviso.id = 'vista-error';
+            aviso.className = 'listado__flash listado__flash--error';
+            cuerpo.closest('.listado__card').prepend(aviso);
+        }
+        aviso.textContent = mensaje;
+        aviso.hidden = !mensaje;
+    };
+
+    const textoCelda = (criterio, valor) => {
+        if (criterio === 'nota') {
+            return String(parseFloat(valor));
+        }
+
+        return ETIQUETAS[valor] || '';
+    };
+
+    const mismoValor = (criterio, valor, original) => {
+        if (!valor) {
+            return true;
+        }
+        if (criterio === 'nota') {
+            return original !== '' && parseFloat(valor) === parseFloat(original);
+        }
+
+        return valor === original;
+    };
+
+    const cerrarEdicion = (control) => {
+        if (!edicion || control !== edicion.control) {
+            return;
+        }
+        const { celda, texto } = edicion;
+        edicion = null;
+        celda.textContent = texto;
+    };
+
+    const guardarEdicion = (control) => {
+        if (!edicion || control !== edicion.control) {
+            return;
+        }
+        const { celda, texto, criterio, esCorrector } = edicion;
+        const valor = control.value.trim();
+        const sinCambios = esCorrector
+            ? valor === (celda.dataset.corrector || '')
+            : mismoValor(criterio, valor, celda.dataset.valor);
+
+        if (sinCambios) {
+            cerrarEdicion(control);
+
+            return;
+        }
+
+        edicion = null;
+        celda.classList.add('vista__nota--guardando');
+
+        const payload = {
+            instancia_id: Number(celda.dataset.instancia),
+            estudiante_id: Number(celda.dataset.estudiante),
+        };
+        if (esCorrector) {
+            payload.corrector_id = valor === '' ? null : Number(valor);
+        } else {
+            payload.criterio = criterio;
+            payload.valor = valor;
+        }
+
+        fetch(URL_GUARDAR, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        })
+            .then((respuesta) => respuesta.json().then((datos) => ({ estado: respuesta.status, datos })))
+            .then(({ estado: status, datos }) => {
+                celda.classList.remove('vista__nota--guardando');
+
+                if (status !== 200 || !datos.ok) {
+                    celda.textContent = texto;
+                    mostrarError(datos.error || 'No se pudo guardar la nota.');
+
+                    return;
+                }
+
+                if (esCorrector) {
+                    celda.dataset.corrector = valor;
+                    const docente = DOCENTES.find((docente) => String(docente.id) === valor);
+                    celda.textContent = docente ? docente.apellido_corto : '';
+                } else {
+                    celda.dataset.valor = valor;
+                    celda.textContent = textoCelda(criterio, valor);
+
+                    const corrector = celda.nextElementSibling;
+                    if (corrector && corrector.classList.contains('vista__corrector')) {
+                        corrector.textContent = datos.corrector || '';
+                    }
+                }
+                mostrarError('');
+            })
+            .catch(() => {
+                celda.classList.remove('vista__nota--guardando');
+                celda.textContent = texto;
+                mostrarError('No se pudo guardar la nota.');
+            });
+    };
+
+    const abrirEdicion = (celda) => {
+        const esCorrector = celda.classList.contains('vista__corrector');
+        const criterio = celda.dataset.criterio;
+        const actual = esCorrector ? (celda.dataset.corrector || '') : (celda.dataset.valor || '');
+        let control;
+
+        if (esCorrector) {
+            control = document.createElement('select');
+            control.appendChild(new Option('Sin corrector', ''));
+            DOCENTES.forEach((docente) => {
+                control.appendChild(new Option(`${docente.apellido}, ${docente.nombre}`, docente.id));
+            });
+            control.value = actual;
+        } else if (criterio === 'nota') {
+            control = document.createElement('input');
+            control.type = 'number';
+            control.min = '0';
+            control.max = '10';
+            control.step = '0.01';
+            control.inputMode = 'decimal';
+            control.value = actual;
+        } else {
+            control = document.createElement('select');
+            control.appendChild(new Option('Elegir', ''));
+            (OPCIONES[criterio] || []).forEach(([codigo, etiqueta]) => {
+                control.appendChild(new Option(etiqueta, codigo));
+            });
+            control.value = actual;
+        }
+
+        control.className = 'vista__control';
+        control.addEventListener('keydown', (evento) => {
+            if (evento.key === 'Enter') {
+                evento.preventDefault();
+                guardarEdicion(control);
+            } else if (evento.key === 'Escape') {
+                cerrarEdicion(control);
+            }
+        });
+        control.addEventListener('blur', () => guardarEdicion(control));
+
+        edicion = { celda, control, criterio, esCorrector, texto: celda.textContent };
+        celda.replaceChildren(control);
+        control.focus();
+
+        if (control.select) {
+            control.select();
+        }
+    };
+
+    if (cuerpo) {
+        cuerpo.addEventListener('dblclick', (evento) => {
+            const celda = evento.target.closest('td.vista__nota--editable, td.vista__corrector--editable');
+
+            if (!celda || edicion) {
+                return;
+            }
+            mostrarError('');
+            abrirEdicion(celda);
+        });
     }
 </script>
 {% endblock %}

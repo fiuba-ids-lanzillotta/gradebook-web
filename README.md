@@ -52,7 +52,7 @@ gradebook-web/
 │   ├── constants.py             # API_BASE_URL, API_KEY, api_headers(), RECAPTCHA_SITE_KEY,
 │   │                            #   MATERIA_CODIGO, fallbacks CURSADA_*, códigos PERMISO_*
 │   ├── auth_sesion.py            # Helpers de sesión: login_required, admin_required, tiene_permiso
-│   ├── notas_vista.py           # Etiquetas/editable del perfil de notas (docente y alumno)
+│   ├── notas_vista.py           # Etiquetas/editable del perfil de notas y la planilla (docente y alumno)
 │   ├── routes/                  # Blueprints (presentación / flujo)
 │   │   ├── site/                #   Zona alumno (sin prefijo, login): home, equipo, perfil, items (ejemplo)
 │   │   └── admin/               #   Backoffice docente (/admin): auth, panel, asistencia,
@@ -196,7 +196,7 @@ Notas:
 | `/admin/cambiar-contrasena` | —        | Define contraseña nueva desde el link del mail (`?token=`).          |
 | `/admin/`                   | docente  | Listado de alumnos del cuatrimestre: alta, edición, baja/abandono, CSV.|
 | `/admin/alumnos/{id}`       | docente* | Perfil de notas del alumno (categorías habilitadas, instancias, corrección).|
-| `/admin/vista`              | docente* | Planilla de la cursada elegida: inscriptos con estado y la nota de cada instancia. |
+| `/admin/vista`              | docente* | Planilla de la cursada elegida: inscriptos con estado y la nota de cada instancia. Edición inline estilo Excel (doble click → editar, click afuera/Enter guarda, Esc cancela) en celdas de nota y corrector — sólo si la categoría requiere corrección, la instancia está abierta y el alumno cursa (en grupales, sólo la nota por integrante; el corrector se gestiona desde equipos). `POST /admin/vista/notas` guarda cada celda. |
 | `/admin/docentes`           | docente* | Gestión de docentes (listar, crear, editar, desactivar, permisos).    |
 | `/admin/asistencia`         | docente* | Toma de asistencia del día (QR / código / padrón).                   |
 | `/admin/asistencia/listado` | docente* | Asistencias por clase (filtros por estado y búsqueda).               |

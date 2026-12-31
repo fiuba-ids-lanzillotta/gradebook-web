@@ -1155,7 +1155,7 @@ button.listado__pagina {
 .vista__hoja { display: flex; align-items: flex-start; width: 100%; min-width: 0; }
 .vista__nombres { flex: 0 0 auto; width: auto; border-right: 1px solid #e8eef4; }
 .vista__wrap { overflow-x: auto; flex: 1 1 auto; width: 0; min-width: 0; }
-.vista__wrap .vista__tabla { width: max-content; }
+.vista__wrap .vista__tabla { width: 100%; min-width: max-content; }
 .vista__tabla { border-collapse: separate; border-spacing: 0; }
 .vista__tabla thead th,
 .vista__tabla td {
@@ -1175,6 +1175,27 @@ button.listado__pagina {
 .vista__padron,
 .vista__nota { font-variant-numeric: tabular-nums; font-weight: 700; color: #122f4a; }
 .vista__corrector { white-space: nowrap; color: #3d6488; font-size: 13px; }
+.vista__nota--editable,
+.vista__corrector--editable { cursor: pointer; }
+.vista__nota--editable:hover,
+.vista__corrector--editable:hover { background: #eef5ff; }
+.vista__nota--guardando { opacity: .45; }
+.vista__control {
+    box-sizing: border-box;
+    width: 76px;
+    height: 30px;
+    margin: 0;
+    padding: 0 6px;
+    border: 1px solid #7aa7d4;
+    border-radius: 6px;
+    background: #fff;
+    font: inherit;
+    font-weight: 700;
+    line-height: normal;
+    color: #122f4a;
+    text-align: right;
+}
+select.vista__control { width: 130px; text-align: left; }
 .vista__estado { font-weight: 700; white-space: nowrap; }
 .vista__estado--cursando { color: #17663a; }
 .vista__estado--abandono { color: #b42318; }

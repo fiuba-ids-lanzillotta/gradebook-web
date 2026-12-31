@@ -16,6 +16,25 @@ ETIQUETAS_CRITERIO = {
     'entregado_no_entregado': 'Entregado / no entregado',
 }
 
+# Prefijos de apellidos compuestos ('Lo Iacono', 'Di Matteo', 'De la Fuente')
+PREFIJOS_APELLIDO = frozenset({
+    'de', 'del', 'di', 'da', 'do', 'dos', 'das', 'du',
+    'la', 'las', 'le', 'lo', 'los',
+    'van', 'von', 'der', 'den', 'ten', 'ter',
+    'san', 'santa', 'st', 'mc', 'mac',
+})
+
+
+def apellido_corto(apellido: str) -> str:
+    """Primer apellido conservando prefijos compuestos (misma regla que la API)."""
+    partes = (apellido or '').split()
+    corte = 0
+
+    while corte < len(partes) - 1 and partes[corte].lower() in PREFIJOS_APELLIDO:
+        corte += 1
+
+    return ' '.join(partes[:corte + 1]) if partes else ''
+
 
 def etiqueta_estado(criterio: str, estado: str) -> str:
     """Sin entrega cargada, una categoría de entrega figura como no entregada."""
